@@ -23,7 +23,7 @@ document.getElementById("login-form").addEventListener("submit", (e) => {
   const pass = document.getElementById("admin-pass").value.trim();
   const status = document.getElementById("login-status");
 
-  if ((user === "abhishek mishra" || user === "admin") && pass === "abhishek123") {
+  if ((user === "abhishek mishra" || user === "admin") && pass === "mannu123") {
     status.className = "status-msg status-success";
     status.textContent = "✓ SUCCESS! Welcome Boss Abhishek Mishra...";
     setTimeout(() => {
