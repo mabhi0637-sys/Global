@@ -38,130 +38,161 @@ document.getElementById("login-form").addEventListener("submit", (e) => {
 });
 
 // 3. GLOBAL LIVE FLIGHT MAP & SEARCH
-let map, markersLayer, currentLat = 28.6139, currentLon = 77.2090, liveActive = true, refreshTimer;
+let map, markersLayer, liveActive = true;
+let allGlobalPlanes = [];
 
 const AIRLINES = {
   IGO: "IndiGo Airlines (India)", AIC: "Air India", SEJ: "SpiceJet", AKJ: "Akasa Air",
   VTI: "Vistara", UAE: "Emirates (UAE)", QTR: "Qatar Airways", ETD: "Etihad Airways",
   BAW: "British Airways (UK)", DLH: "Lufthansa (Germany)", SIA: "Singapore Airlines",
   AAL: "American Airlines (USA)", DAL: "Delta Air Lines", UAL: "United Airlines",
-  THY: "Turkish Airlines", CPA: "Cathay Pacific", ANA: "All Nippon Airways"
+  THY: "Turkish Airlines", CPA: "Cathay Pacific", ANA: "All Nippon Airways",
+  AFR: "Air France", KLM: "KLM Royal Dutch", FDB: "flydubai", AXB: "Air India Express"
 };
 
-function getAirlineName(callsign, ownOp) {
-  if (ownOp) return ownOp;
+function getAirlineName(callsign, country) {
   const prefix = (callsign || "").trim().slice(0, 3).toUpperCase();
-  return AIRLINES[prefix] || "Commercial / Private Operator";
+  return AIRLINES[prefix] || `Registered in ${country || "International"}`;
 }
 
 function initMap() {
-  map = L.map("map").setView([currentLat, currentLon], 6);
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-    attribution: "&copy; OpenStreetMap & CARTO"
+  map = L.map("map").setView([25.5, 81.0], 5);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18,
+    attribution: "&copy; OpenStreetMap"
   }).addTo(map);
 
   markersLayer = L.layerGroup().addTo(map);
-  fetchFlightsByPoint(currentLat, currentLon);
+  fetchGlobalFlights();
 
-  map.on("moveend", () => {
-    const c = map.getCenter();
-    currentLat = c.lat;
-    currentLon = c.lng;
-    if (liveActive) fetchFlightsByPoint(currentLat, currentLon);
-  });
+  map.on("moveend", () => renderVisiblePlanes());
 
-  refreshTimer = setInterval(() => {
-    if (liveActive) fetchFlightsByPoint(currentLat, currentLon);
-  }, 12000);
+  setInterval(() => {
+    if (liveActive) fetchGlobalFlights();
+  }, 15000);
 }
 
-async function fetchWithFallback(path) {
-  const endpoints = [
-    `https://api.airplanes.live/v2/${path}`,
-    `https://api.adsb.lol/v2/${path}`
-  ];
-  for (const url of endpoints) {
-    try {
-      const res = await fetch(url);
-      if (res.ok) return await res.json();
-    } catch (_) {}
+async function fetchGlobalFlights() {
+  const pill = document.getElementById("flight-count");
+  pill.textContent = "Scanning global live radar...";
+  try {
+    const res = await fetch("https://opensky-network.org/api/states/all");
+    if (!res.ok) throw new Error("API limit");
+    const data = await res.json();
+    if (data && Array.isArray(data.states)) {
+      allGlobalPlanes = data.states
+        .filter(s => s[5] !== null && s[6] !== null)
+        .map(s => ({
+          hex: s[0] || "N/A",
+          callsign: (s[1] || s[0] || "UNKNOWN").trim(),
+          country: s[2] || "Unknown",
+          lon: s[5],
+          lat: s[6],
+          altMeters: s[7],
+          onGround: s[8],
+          velMs: s[9],
+          track: s[10] || 0,
+          squawk: s[14] || "N/A"
+        }));
+      renderVisiblePlanes();
+    }
+  } catch (err) {
+    pill.textContent = "Radar refreshing... (Wait 10s)";
   }
-  return { ac: [] };
 }
 
-async function fetchFlightsByPoint(lat, lon) {
-  document.getElementById("flight-count").textContent = "Scanning live radar...";
-  const data = await fetchWithFallback(`point/${lat.toFixed(3)}/${lon.toFixed(3)}/250`);
-  renderPlanes(data.ac || [], false);
-}
-
-function renderPlanes(planes, zoomToFirst) {
+function renderVisiblePlanes() {
+  if (!map || !markersLayer) return;
   markersLayer.clearLayers();
-  const valid = planes.filter(p => p.lat && p.lon);
-  document.getElementById("flight-count").textContent = `🛫 Live Aeroplanes Found: ${valid.length}`;
+  const bounds = map.getBounds();
 
-  valid.forEach((p, i) => {
-    const rot = p.track || 0;
+  const inView = allGlobalPlanes.filter(p =>
+    bounds.contains([p.lat, p.lon])
+  );
+
+  // Max 250 planes on screen at once for smooth speed
+  const toDraw = inView.slice(0, 250);
+  document.getElementById("flight-count").textContent =
+    `🛫 Screen: ${toDraw.length} | Global Live: ${allGlobalPlanes.length}`;
+
+  toDraw.forEach(p => {
     const icon = L.divIcon({
       className: "plane-marker",
-      html: `<div style="transform:rotate(${rot}deg);font-size:20px;filter:drop-shadow(0 0 4px #00f2fe);">✈️</div>`,
+      html: `<div style="transform:rotate(${p.track}deg);font-size:20px;filter:drop-shadow(0 0 4px #00f2fe);">✈️</div>`,
       iconSize: [24, 24]
     });
-
     const marker = L.marker([p.lat, p.lon], { icon }).addTo(markersLayer);
     marker.on("click", () => showFlightDetail(p));
-    if (zoomToFirst && i === 0) {
-      map.setView([p.lat, p.lon], 8);
-      showFlightDetail(p);
-    }
   });
 }
 
-function showFlightDetail(p) {
-  const callsign = (p.flight || p.r || p.hex || "UNKNOWN").trim();
-  const speedKmh = p.gs ? Math.round(p.gs * 1.852) : 0;
-  const altFt = p.alt_baro === "ground" ? "On Ground" : `${p.alt_baro || 0} ft`;
+async function showFlightDetail(p) {
+  const speedKmh = p.velMs ? Math.round(p.velMs * 3.6) : 0;
+  const speedKt = p.velMs ? Math.round(p.velMs * 1.94384) : 0;
+  const altFt = p.onGround ? "On Ground" : `${Math.round((p.altMeters || 0) * 3.28084)} ft`;
 
-  document.getElementById("f-callsign").textContent = callsign;
-  document.getElementById("f-owner").textContent = `Kon Hai: ${getAirlineName(callsign, p.ownOp)}`;
-  document.getElementById("f-speed").textContent = `${speedKmh} km/h (${Math.round(p.gs || 0)} kt)`;
+  document.getElementById("f-callsign").textContent = p.callsign;
+  document.getElementById("f-owner").textContent = `Kon Hai: ${getAirlineName(p.callsign, p.country)}`;
+  document.getElementById("f-speed").textContent = `${speedKmh} km/h (${speedKt} kt)`;
   document.getElementById("f-alt").textContent = altFt;
-  document.getElementById("f-type").textContent = p.t || p.desc || "Jet Aircraft";
-  document.getElementById("f-reg").textContent = `${p.r || "N/A"} / ${p.hex || ""}`;
-  document.getElementById("f-track").textContent = `${Math.round(p.track || 0)}°`;
-  document.getElementById("f-squawk").textContent = p.squawk || "N/A";
+  document.getElementById("f-type").textContent = "Loading model...";
+  document.getElementById("f-reg").textContent = p.hex.toUpperCase();
+  document.getElementById("f-track").textContent = `${Math.round(p.track)}°`;
+  document.getElementById("f-squawk").textContent = p.squawk;
   document.getElementById("f-coords").textContent = `Lat: ${p.lat.toFixed(4)}, Lon: ${p.lon.toFixed(4)}`;
 
   document.getElementById("flight-panel").classList.remove("hidden");
+
+  // Fetch exact aircraft model & owner from ICAO24 hex
+  try {
+    const res = await fetch(`https://hexdb.io/api/v1/aircraft/${p.hex}`);
+    if (res.ok) {
+      const info = await res.json();
+      if (info.Type) document.getElementById("f-type").textContent = info.Type;
+      if (info.Registration) document.getElementById("f-reg").textContent = `${info.Registration} / ${p.hex.toUpperCase()}`;
+      if (info.RegisteredOwners) document.getElementById("f-owner").textContent = `Kon Hai: ${info.RegisteredOwners}`;
+    } else {
+      document.getElementById("f-type").textContent = "Commercial Aircraft";
+    }
+  } catch (_) {
+    document.getElementById("f-type").textContent = "Commercial Aircraft";
+  }
 }
 
 // GLOBAL SEARCH (FLIGHT CALLSIGN OR ANY PLACE ON EARTH)
 async function handleGlobalSearch() {
   const q = document.getElementById("global-search").value.trim();
   if (!q) return;
-  document.getElementById("flight-count").textContent = `Searching "${q}" globally...`;
+  const upperQ = q.toUpperCase();
+  const pill = document.getElementById("flight-count");
 
-  // 1. Try direct flight callsign search globally
-  const flightData = await fetchWithFallback(`callsign/${encodeURIComponent(q.toUpperCase())}`);
-  if (flightData.ac && flightData.ac.length > 0) {
-    renderPlanes(flightData.ac, true);
+  // 1. Search exact or matching Flight Callsign / Hex globally
+  const matchedPlane = allGlobalPlanes.find(p =>
+    p.callsign.toUpperCase().includes(upperQ) || p.hex.toUpperCase() === upperQ
+  );
+
+  if (matchedPlane && upperQ.length >= 3) {
+    map.setView([matchedPlane.lat, matchedPlane.lon], 8);
+    renderVisiblePlanes();
+    showFlightDetail(matchedPlane);
     return;
   }
 
-  // 2. Otherwise search global location (City / Country / Airport)
+  // 2. Otherwise search any City / Country / Airport globally
+  pill.textContent = `Searching "${q}" on map...`;
   try {
     const geoRes = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
     const geo = await geoRes.json();
     if (geo && geo.length > 0) {
-      currentLat = parseFloat(geo[0].lat);
-      currentLon = parseFloat(geo[0].lon);
-      map.setView([currentLat, currentLon], 7);
-      fetchFlightsByPoint(currentLat, currentLon);
+      const lat = parseFloat(geo[0].lat);
+      const lon = parseFloat(geo[0].lon);
+      map.setView([lat, lon], 7);
+      renderVisiblePlanes();
     } else {
-      document.getElementById("flight-count").textContent = `No flight or location found for "${q}"`;
+      pill.textContent = `Nothing found for "${q}"`;
     }
   } catch (_) {
-    document.getElementById("flight-count").textContent = "Search error, try again!";
+    pill.textContent = "Search error, try again!";
   }
 }
 
