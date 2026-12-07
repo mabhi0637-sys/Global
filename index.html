@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ABHISHEK MISHRA | Global Live Flight Radar & Booking</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- 1. INTRO NAME ANIMATION -->
+  <section id="intro-screen" class="screen active">
+    <div class="radar-circle"></div>
+    <div class="intro-content">
+      <p class="tag">SYSTEM INITIALIZING // GLOBAL RADAR</p>
+      <h1 class="glitch-name" id="animated-name"></h1>
+      <div class="loader-bar"><div class="loader-fill"></div></div>
+    </div>
+  </section>
+
+  <!-- 2. ADMIN LOGIN SCREEN -->
+  <section id="login-screen" class="screen">
+    <div class="login-box">
+      <div class="badge">ADMIN PORTAL</div>
+      <h2>ABHISHEK MISHRA</h2>
+      <p class="sub">Global Aviation & Booking Control</p>
+      <form id="login-form">
+        <input type="text" id="admin-name" placeholder="Admin Name (Abhishek Mishra)" required />
+        <input type="password" id="admin-pass" placeholder="Password" required />
+        <button type="submit" class="btn-primary">VERIFY & LOGIN</button>
+      </form>
+      <div id="login-status" class="status-msg"></div>
+    </div>
+  </section>
+
+  <!-- 3. MAIN GLOBAL RADAR & BOOKING DASHBOARD -->
+  <section id="dashboard" class="screen">
+    <header class="topbar">
+      <div class="brand">🛫 <span>ABHISHEK MISHRA</span> <small>ADMIN</small></div>
+      <div class="search-bar">
+        <input type="text" id="global-search" placeholder="City, Country ya Flight No. (e.g. Delhi, Dubai, IGO, AIC)..." />
+        <button id="search-btn">🔍 Search</button>
+      </div>
+      <div class="nav-actions">
+        <button id="live-toggle" class="btn-live">● LIVE: ON</button>
+        <button id="open-booking" class="btn-book">🎫 Direct Booking</button>
+      </div>
+    </header>
+
+    <div class="main-wrap">
+      <div id="map"></div>
+      <div id="flight-count" class="count-pill">Loading global sky...</div>
+
+      <!-- LIVE PLANE DETAIL CARD -->
+      <aside id="flight-panel" class="detail-card hidden">
+        <button id="close-panel" class="close-btn">✕</button>
+        <span class="live-chip">● LIVE TELEMETRY</span>
+        <h3 id="f-callsign">---</h3>
+        <p id="f-owner" class="owner-text">Airline / Owner: ---</p>
+        <div class="specs-grid">
+          <div><small>SPEED</small><strong id="f-speed">0 km/h</strong></div>
+          <div><small>ALTITUDE</small><strong id="f-alt">0 ft</strong></div>
+          <div><small>AIRCRAFT</small><strong id="f-type">---</strong></div>
+          <div><small>REG / HEX</small><strong id="f-reg">---</strong></div>
+          <div><small>HEADING</small><strong id="f-track">0°</strong></div>
+          <div><small>SQUAWK</small><strong id="f-squawk">---</strong></div>
+        </div>
+        <div class="coords-box">
+          <small>EXACT LIVE LOCATION</small>
+          <p id="f-coords">Lat: --, Lon: --</p>
+        </div>
+        <button id="book-this-flight" class="btn-primary full-btn">✈ Book This Route Online</button>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 4. DIRECT ONLINE BOOKING MODAL -->
+  <div id="booking-modal" class="modal hidden">
+    <div class="modal-box">
+      <button id="close-booking" class="close-btn">✕</button>
+      <h2>🎫 Direct Online Flight Booking</h2>
+      <p class="sub">Instant E-Ticket & Live Portal Redirect</p>
+      <form id="booking-form">
+        <div class="row">
+          <input type="text" id="b-from" placeholder="From (e.g. Gorakhpur / DEL)" required />
+          <input type="text" id="b-to" placeholder="To (e.g. Mumbai / DXB)" required />
+        </div>
+        <div class="row">
+          <input type="date" id="b-date" required />
+          <select id="b-class">
+            <option value="Economy">Economy Class</option>
+            <option value="Business">Business Class</option>
+            <option value="First Class">First Class</option>
+          </select>
+        </div>
+        <input type="text" id="b-passenger" placeholder="Passenger Full Name" required />
+        <button type="submit" class="btn-primary full-btn">CONFIRM & GENERATE E-TICKET</button>
+      </form>
+
+      <div id="ticket-result" class="ticket-box hidden"></div>
+
+      <div class="direct-links">
+        <small>Ya Direct Real Portal Pe Book Karein:</small>
+        <div class="link-row">
+          <a id="link-google" href="https://www.google.com/travel/flights" target="_blank">Google Flights</a>
+          <a id="link-mmt" href="https://www.makemytrip.com/flights/" target="_blank">MakeMyTrip</a>
+          <a id="link-indigo" href="https://www.goindigo.in/" target="_blank">IndiGo</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
