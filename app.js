@@ -1,5 +1,5 @@
 // 1. INTRO NAME ANIMATION
-const fullName = "ABHISHEK MISHRA";
+const fullName = "ASMIT MISHRA 💎";
 let idx = 0;
 const nameEl = document.getElementById("animated-name");
 
@@ -23,9 +23,9 @@ document.getElementById("login-form").addEventListener("submit", (e) => {
   const pass = document.getElementById("admin-pass").value.trim();
   const status = document.getElementById("login-status");
 
-  if ((user === "abhishek mishra" || user === "admin") && pass === "abhishek123") {
+  if ((user === "asmit mishra" || user === "admin") && pass === "Asmit123") {
     status.className = "status-msg status-success";
-    status.textContent = "✓ SUCCESS! Welcome Boss Abhishek Mishra...";
+    status.textContent = "✓ SUCCESS! Welcome Boss Asmit Mishra...";
     setTimeout(() => {
       document.getElementById("login-screen").classList.remove("active");
       document.getElementById("dashboard").classList.add("active");
